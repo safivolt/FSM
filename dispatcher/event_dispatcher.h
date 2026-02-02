@@ -3,8 +3,13 @@
 
 #include <unordered_map>
 #include <vector>
-#include <mutex>
 #include <algorithm>
+
+#ifdef __ZEPHYR__
+#include <zephyr/kernel.h>
+#else
+#include <mutex>
+#endif
 
 #include <../state_machine/fsm.h>
 
@@ -14,8 +19,12 @@ class FSMEventDispatcher {
         /* map of signal to list of subscribers */
         std::unordered_map<unsigned int, std::vector<FStateMachine*>> m_subscribers;
 
+#ifdef __ZEPHYR__
+        struct k_mutex m_mutex;
+#else
         /* mutex for protecting the subscribers map */
         std::mutex m_mutex;
+#endif
 
     public:
         /**

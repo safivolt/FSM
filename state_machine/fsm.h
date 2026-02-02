@@ -1,11 +1,16 @@
 #ifndef FINITE_STATE_MACHINE_H
 #define FINITE_STATE_MACHINE_H
 
-#include <chrono>
+// #include <chrono>
 #include <assert.h>
 #include <queue>
-#include <mutex>
 #include <memory>
+
+#ifdef __ZEPHYR__
+#include <zephyr/kernel.h>
+#else
+#include <mutex>
+#endif
 
 typedef enum fsm_errors {
     FSM_OK,
@@ -224,8 +229,12 @@ class FStateMachine {
         /* Queue for events sent to the state machine */
         std::queue<FSMEventPtr> m_eventQueue;
 
+#ifdef __ZEPHYR__
+        struct k_mutex m_eventQueueMutex;
+#else
         /* Mutex for protecting the event queue */
         std::mutex m_eventQueueMutex;
+#endif
 
         /// The maximum number of state machine states.
         const uint8_t MAX_STATES;
@@ -242,7 +251,7 @@ class FStateMachine {
         const char* m_FSMName = "FSM";
 
         /**< Timer for tracking state duration */
-        std::chrono::time_point<std::chrono::steady_clock> m_stateTimer = {};
+        // std::chrono::time_point<std::chrono::steady_clock> m_stateTimer = {};
 
         /**< Flag indicating whether the FSM has been initialized  */
         bool m_initialized = false;
@@ -279,7 +288,7 @@ class FStateMachine {
          * 
          * @return std::chrono::time_point<std::chrono::steady_clock> time point of now
          */
-        std::chrono::time_point<std::chrono::steady_clock> GetStateElapsedTime();  
+        // std::chrono::time_point<std::chrono::steady_clock> GetStateElapsedTime();  
 
         /**
          * @brief Subscribe the FSM to a signal

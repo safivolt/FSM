@@ -16,6 +16,9 @@ FStateMachine::FStateMachine(uint8_t maxStates, uint8_t initialState, const char
 
 fsm_error_t FStateMachine::init()
 {
+#ifdef ZEPHYR_BULD
+    k_mutex_init(&m_eventQueueMutex);
+#endif
     FSM_TRANS(m_initialState);
     m_initialized = false;
     return FSM_OK;
@@ -32,32 +35,52 @@ fsm_error_t FStateMachine::run()
 
 fsm_error_t FStateMachine::FSM_TRANS(uint8_t new_State)
 {
-
     m_newState = new_State;
     return FSM_OK;
-
 }
 
-std::chrono::time_point<std::chrono::steady_clock> FStateMachine::GetStateElapsedTime()
-{
-    return std::chrono::steady_clock::now() ;
-}
+// std::chrono::time_point<std::chrono::steady_clock> FStateMachine::GetStateElapsedTime()
+// {
+//     return std::chrono::steady_clock::now() ;
+// }
 
 void FStateMachine::post_event(FSMEventPtr ev)
 {
+#ifdef __ZEPHYR__
+    if (k_mutex_lock(&m_eventQueueMutex, K_MSEC(100)) == 0) {
+#else
     std::lock_guard<std::mutex> lock(m_eventQueueMutex);
+#endif
+
     m_eventQueue.push(ev);
+
+#ifdef __ZEPHYR__
+    }
+    k_mutex_unlock(&m_eventQueueMutex);
+#endif
+
 }
 
 FSMEventPtr FStateMachine::pop_event(void)
-{
+{   
+    FSMEventPtr ev;
+#ifdef __ZEPHYR__
+    if (k_mutex_lock(&m_eventQueueMutex, K_MSEC(100)) == 0) {
+#else
     std::lock_guard<std::mutex> lock(m_eventQueueMutex);
+#endif
+
     if (m_eventQueue.empty()) {
         return nullptr;
     }
 
-    FSMEventPtr ev = m_eventQueue.front();
+    ev = m_eventQueue.front();
     m_eventQueue.pop();
+
+#ifdef __ZEPHYR__
+    }
+    k_mutex_unlock(&m_eventQueueMutex);
+#endif
 
     return ev;
 }
@@ -108,7 +131,7 @@ void FStateMachine::StateEngine(const StateMapRow* const pStateMap)
     if (!m_initialized) {
         FSMEvent entry_event(FSM_ENTRY_SIGNAL);
         state->InvokeStateAction(this, &entry_event);
-        m_stateTimer =  std::chrono::steady_clock::now();
+        // m_stateTimer =  std::chrono::steady_clock::now();
         m_initialized =  true;
     }
 
