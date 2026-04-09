@@ -214,7 +214,8 @@ struct StateMapRowEx {
     const ExitBase* const Exit;
 };
 
-
+/* Functio to help in parsing states */
+typedef const char*(*state_parser_cb)(unsigned int state);
 
 // ----------------------------- EXTENDED FUNCTIONALITY ----------------------------- //
 
@@ -225,7 +226,6 @@ class FStateMachine {
 
 
     private:
-
         /* Queue for events sent to the state machine */
         std::queue<FSMEventPtr> m_eventQueue;
 
@@ -249,6 +249,9 @@ class FStateMachine {
         uint8_t m_newState;
 
         const char* m_FSMName = "FSM";
+
+         /* Function to help parse states */
+        state_parser_cb state_parser = nullptr;
 
         /**< Timer for tracking state duration */
         // std::chrono::time_point<std::chrono::steady_clock> m_stateTimer = {};
@@ -314,7 +317,7 @@ class FStateMachine {
          * @param[in] initialState - defaults to zero
          * @param[in] name -  name of FSM class, helps with debugging
          */
-        FStateMachine(uint8_t maxStates, uint8_t initialState = 0, const char* name = nullptr);
+        FStateMachine(uint8_t maxStates, uint8_t initialState = 0, const char* name = nullptr, state_parser_cb state_parser = nullptr);
 
         virtual ~FStateMachine() {}
 

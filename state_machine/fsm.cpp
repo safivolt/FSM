@@ -3,12 +3,14 @@
 #include <fsm.h>
 #include <../dispatcher/event_dispatcher.h>
 
-FStateMachine::FStateMachine(uint8_t maxStates, uint8_t initialState, const char* name) :
+FStateMachine::FStateMachine(uint8_t maxStates, uint8_t initialState, const char* name, state_parser_cb state_parser ) :
         MAX_STATES(maxStates),
         m_initialState(initialState),
         m_currentState(initialState),
         m_newState(initialState),
-        m_FSMName(name)
+        m_FSMName(name),
+        state_parser(state_parser)
+
 {
 
 
@@ -109,8 +111,13 @@ void FStateMachine::StateEngine(const StateMapRow* const pStateMap)
 
     //check if theres a transition
     if (m_newState != m_currentState) {
-
-        printf("[%s] - [TRANS] %u -> %u \n",m_FSMName, m_currentState, m_newState);
+        
+        if(state_parser == nullptr){
+            printf("[%s] - [TRANS] %u -> %u \n",m_FSMName, m_currentState, m_newState);
+        }else{
+            printf("[%s] - [TRANS] %s -> %s \n",m_FSMName, state_parser(m_currentState), state_parser(m_newState));
+        }
+        
 
         // Error check that the new state is valid before proceeding
         assert(m_newState < MAX_STATES);
