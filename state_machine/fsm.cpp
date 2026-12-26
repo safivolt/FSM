@@ -18,7 +18,7 @@ FStateMachine::FStateMachine(uint8_t maxStates, uint8_t initialState, const char
 
 fsm_error_t FStateMachine::init()
 {
-#ifdef ZEPHYR_BULD
+#ifdef __ZEPHYR__
     k_mutex_init(&m_eventQueueMutex);
 #endif
     FSM_TRANS(m_initialState);
@@ -57,8 +57,8 @@ void FStateMachine::post_event(FSMEventPtr ev)
     m_eventQueue.push(ev);
 
 #ifdef __ZEPHYR__
+        k_mutex_unlock(&m_eventQueueMutex);
     }
-    k_mutex_unlock(&m_eventQueueMutex);
 #endif
 
 }
@@ -72,16 +72,15 @@ FSMEventPtr FStateMachine::pop_event(void)
     std::lock_guard<std::mutex> lock(m_eventQueueMutex);
 #endif
 
-    if (m_eventQueue.empty()) {
-        return nullptr;
+    /* No early return here: the mutex must be released when the queue is empty too */
+    if (!m_eventQueue.empty()) {
+        ev = std::move(m_eventQueue.front());
+        m_eventQueue.pop();
     }
-
-    ev = m_eventQueue.front();
-    m_eventQueue.pop();
 
 #ifdef __ZEPHYR__
+        k_mutex_unlock(&m_eventQueueMutex);
     }
-    k_mutex_unlock(&m_eventQueueMutex);
 #endif
 
     return ev;
@@ -147,6 +146,14 @@ void FStateMachine::StateEngine(const StateMapRow* const pStateMap)
     while ((ev = pop_event()) != nullptr) {
 
         state->InvokeStateAction(this, ev.get());
+
+#ifdef __ZEPHYR__
+        /* shared_ptr reference counts are not atomic in the Zephyr toolchain, and other
+         * state machines on other threads may hold this event: drop it with the scheduler locked */
+        k_sched_lock();
+        ev.reset();
+        k_sched_unlock();
+#endif
     }
 
     FSMEvent exec_event(FSM_RUN_SIGNAL);
