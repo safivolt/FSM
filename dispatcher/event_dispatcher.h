@@ -21,6 +21,9 @@ class FSMEventDispatcher {
 
 #ifdef __ZEPHYR__
         struct k_mutex m_mutex;
+
+        /* Initializes the mutex */
+        FSMEventDispatcher();
 #else
         /* mutex for protecting the subscribers map */
         std::mutex m_mutex;
